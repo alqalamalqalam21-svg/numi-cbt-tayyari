@@ -1,0 +1,16 @@
+{
+  "version": "bank-20261219-3425323b",
+  "date": "2026-12-19",
+  "sha256": "3425323b8e3728452daa48d01193bce7231737bde5c5a616931194e11d524bd4",
+  "totalQuestions": 4002,
+  "portions": {
+    "Junior Clerk": {
+      "papers": 18,
+      "questions": 3431
+    },
+    "Constable BPS-7": {
+      "papers": 9,
+      "questions": 571
+    }
+  }
+}
