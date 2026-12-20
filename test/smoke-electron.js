@@ -46,7 +46,7 @@ app.whenReady().then(async () => {
     // Guest login -> home
     await js(`document.getElementById('auth-guest').click()`);
     await sleep(600);
-    probe = await js(`({ home: document.body.innerText.includes('Aaj ka plan'),
+    probe = await js(`({ home: document.body.innerText.includes("Today's plan"),
       portionSwitch: !!document.querySelector('[data-portion]') })`);
     if (!probe.home) return fail('home not shown after guest login');
     await shot('02-home');
@@ -76,7 +76,7 @@ app.whenReady().then(async () => {
     await js(`window.__cbt.go('quiz')`); await sleep(400);
     await js(`document.getElementById('daily-quiz').click()`); await sleep(600);
     await js(`document.querySelector('[data-opt="1"]').click()`); await sleep(400);
-    probe = await js(`({ feedback: /Sahi jawab|Ghalat/.test(document.body.innerText) })`);
+    probe = await js(`({ feedback: /Correct answer|Correct|Wrong/.test(document.body.innerText) })`);
     if (!probe.feedback) return fail('quiz instant feedback missing');
     await shot('06-quiz');
 
@@ -84,7 +84,7 @@ app.whenReady().then(async () => {
     await js(`window.__cbt.go('papers')`); await sleep(400);
     await shot('07-papers');
     await js(`document.querySelector('[data-paper]').click()`); await sleep(600);
-    probe = await js(`({ solved: document.body.innerText.includes('Sahi jawab') })`);
+    probe = await js(`({ solved: document.body.innerText.includes('Correct answer') })`);
     if (!probe.solved) return fail('paper solved view missing correct highlight');
     await shot('08-paper-read');
 

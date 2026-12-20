@@ -26,7 +26,7 @@ const useDownloaded = !!(downloaded && downloaded.meta && embeddedMeta &&
 
 contextBridge.exposeInMainWorld('cbtApp', {
   platform: process.platform,
-  version: '1.1.0',
+  version: '1.2.0',
   repo: 'alqalamalqalam21-svg/numi-cbt-tayyari',
   openExternal: function (url) { return ipcRenderer.invoke('cbt:open-external', url); },
   notify: function (title, body) { return ipcRenderer.invoke('cbt:notify', { title: title, body: body }); },
