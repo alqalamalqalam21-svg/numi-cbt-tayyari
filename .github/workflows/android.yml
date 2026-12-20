@@ -10,7 +10,6 @@ jobs:
         with: {node-version: 20}
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: 17}
-      - uses: android-actions/setup-android@v3
       - run: npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
       - run: node scripts/prepare-www.js && npx cap add android && npx cap sync android
       - run: cd android && ./gradlew assembleDebug
