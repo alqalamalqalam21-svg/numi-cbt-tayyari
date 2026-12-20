@@ -213,5 +213,25 @@ eq(store3.load().data.profiles.guest.name, 'Old', 'legacy plain store loads');
 store3.save(store3.load().data);
 ok(fs.readFileSync(path.join(tmpDir2, 'numicbt-data.json'), 'utf8').includes('aes-256-gcm'), 'legacy store re-saved encrypted');
 
+
+/* Phase 3: result summary, series, topics, calendar, goal, mistake schedule */
+const sc3 = E.scoreTest(qs, qs.map((q,i)=> i<4?q.answerIndex:(i<7?(q.answerIndex+1)%q.options.length:null)));
+eq([sc3.correct, sc3.wrongOnly, sc3.skipped, sc3.accuracy], [4,3,3,57], 'score correct/wrong/skipped/accuracy');
+ok(sc3.byTopic && Object.keys(sc3.byTopic).length>=1, 'score byTopic present');
+const sum3 = E.resultSummary(sc3, 125);
+eq([sum3.wrong, sum3.skipped, sum3.seconds], [3,3,125], 'result summary');
+eq(E.scoreSeries(history,'Junior Clerk',14).map(x=>x.percent), [50,80], 'score series portion filtered');
+const th = [{date:'2026-12-19',portion:'Junior Clerk',total:10,correct:2,byTopic:{'Shortcuts':{total:10,correct:2,subject:'Basic IT Skills'}}},
+{date:'2026-12-19',portion:'Constable BPS-7',total:10,correct:10,byTopic:{'Shortcuts':{total:10,correct:10,subject:'Basic IT Skills'}}}];
+eq(E.topicProgress(th,'Junior Clerk').weak[0].name, 'Shortcuts', 'weak topic detected, portions separate');
+const cal = E.streakCalendar(['2026-12-19','2026-12-20'], new Date('2026-12-20T12:00:00'), 28);
+eq([cal.length, cal[27].active, cal[27].isToday, cal[26].active], [28,true,true,true], 'streak calendar 28 days');
+const goal = E.dailyGoalCalc([{date:'2026-12-20',total:15},{date:'2026-12-19',total:50}], 20, new Date('2026-12-20T12:00:00'));
+eq([goal.done, goal.left, goal.percent, goal.met], [15,5,75,false], 'daily goal calc');
+let mq={}; mq=E.queueWrong(mq,'a',new Date('2026-12-19T10:00:00')); mq=E.queueWrong(mq,'b',new Date('2026-12-20T10:00:00'));
+const sched=E.mistakeSchedule(mq,new Date('2026-12-20T10:00:00'));
+eq([sched.total,sched.dueToday,sched.dueTomorrow], [2,1,1], 'mistake schedule due counts');
+eq(sched.boxes.map(b=>b.days), [1,3,7,14], 'mistake schedule boxes 1/3/7/14');
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

@@ -54,7 +54,7 @@
           number: q.number != null ? q.number : qi + 1,
           portion: portion,
           subject: q.subject || 'G. Knowledge',
-          topic: q.topic || '',
+          topic: q.topic || '', explanation: q.explanation || '',
           question: String(q.question || ''),
           options: options,
           answerIndex: ai,
@@ -228,17 +228,21 @@
   /* ---------- scoring & progress ---------- */
   // answers: array aligned with questions, choice index or null.
   function scoreTest(questions, answers) {
-    var correct = 0, attempted = 0, bySubject = {}, wrong = [];
+    var correct = 0, attempted = 0, skipped = 0, bySubject = {}, byTopic = {}, wrong = [];
     questions.forEach(function (q, i) {
       var choice = answers[i];
       if (!bySubject[q.subject]) bySubject[q.subject] = { total: 0, correct: 0, attempted: 0 };
       bySubject[q.subject].total++;
+      var topic = q.topic || q.subject;
+      if (!byTopic[topic]) byTopic[topic] = { total: 0, correct: 0, attempted: 0, subject: q.subject };
+      byTopic[topic].total++;
       if (choice != null && choice >= 0) {
         attempted++;
-        bySubject[q.subject].attempted++;
-        if (choice === q.answerIndex) { correct++; bySubject[q.subject].correct++; }
+        bySubject[q.subject].attempted++; byTopic[topic].attempted++;
+        if (choice === q.answerIndex) { correct++; bySubject[q.subject].correct++; byTopic[topic].correct++; }
         else wrong.push({ question: q, choice: choice });
       } else {
+        skipped++;
         wrong.push({ question: q, choice: null });
       }
     });
@@ -246,11 +250,17 @@
       var b = bySubject[s];
       b.percent = b.total ? Math.round(b.correct / b.total * 100) : 0;
     });
+    Object.keys(byTopic).forEach(function (s) {
+      var b = byTopic[s];
+      b.percent = b.total ? Math.round(b.correct / b.total * 100) : 0;
+    });
     return {
       total: questions.length, attempted: attempted, correct: correct,
+      skipped: skipped, wrongOnly: attempted - correct,
+      accuracy: attempted ? Math.round(correct / attempted * 100) : 0,
       wrongCount: questions.length - correct,
       percent: questions.length ? Math.round(correct / questions.length * 100) : 0,
-      bySubject: bySubject, wrong: wrong
+      bySubject: bySubject, byTopic: byTopic, wrong: wrong
     };
   }
   // history: [{date:'YYYY-MM-DD', portion, kind, total, correct, bySubject}]
@@ -332,6 +342,70 @@
     return Object.keys(queue || {})
       .filter(function (id) { return queue[id].due <= t; })
       .sort(function (a, b) { return queue[a].due < queue[b].due ? -1 : 1; });
+  }
+
+
+  /* ---------- Phase 3: result / progress / mistake bank / goal ---------- */
+  function scoreSeries(history, portion, limit) {
+    return (history || []).filter(function (h) { return !portion || h.portion === portion; })
+      .slice(-(limit || 14)).map(function (h) {
+        return { date: h.date, percent: h.total ? Math.round(h.correct / h.total * 100) : 0,
+          correct: h.correct || 0, total: h.total || 0, kind: h.kind || '' };
+      });
+  }
+  function topicProgress(history, portion) {
+    var topics = {};
+    (history || []).filter(function (h) { return !portion || h.portion === portion; }).forEach(function (h) {
+      Object.keys(h.byTopic || {}).forEach(function (name) {
+        if (!topics[name]) topics[name] = { name: name, subject: h.byTopic[name].subject || '', total: 0, correct: 0 };
+        topics[name].total += h.byTopic[name].total || 0;
+        topics[name].correct += h.byTopic[name].correct || 0;
+      });
+    });
+    var rows = Object.keys(topics).map(function (k) {
+      var b = topics[k]; b.percent = b.total ? Math.round(b.correct / b.total * 100) : 0; return b;
+    }).sort(function (a, b) { return a.percent - b.percent || b.total - a.total; });
+    return { rows: rows, weak: rows.filter(function (r) { return r.total >= 3 && r.percent < 60; }) };
+  }
+  function streakCalendar(activityDates, today, days) {
+    var set = {}; (activityDates || []).forEach(function (d) { set[d] = 1; });
+    var out = [], end = new Date(today || new Date());
+    for (var i = (days || 28) - 1; i >= 0; i--) {
+      var d = new Date(end); d.setDate(d.getDate() - i);
+      out.push({ date: dateKey(d), day: d.getDate(), active: !!set[dateKey(d)], isToday: i === 0 });
+    }
+    return out;
+  }
+  function dailyGoalCalc(history, goal, today) {
+    var key = dateKey(today || new Date());
+    var done = (history || []).filter(function (h) { return h.date === key; })
+      .reduce(function (s, h) { return s + (h.total || 0); }, 0);
+    var g = Math.max(1, Number(goal) || 20);
+    return { goal: g, done: done, left: Math.max(0, g - done),
+      percent: Math.min(100, Math.round(done / g * 100)), met: done >= g };
+  }
+  function mistakeSchedule(queue, today) {
+    var t = dateKey(today || new Date());
+    var tomorrow = new Date(today || new Date()); tomorrow.setDate(tomorrow.getDate() + 1);
+    var week = new Date(today || new Date()); week.setDate(week.getDate() + 7);
+    var rows = Object.keys(queue || {}).map(function (id) {
+      var it = queue[id] || {};
+      return { id: id, box: it.box || 0, due: it.due || t, wrongCount: it.wrongCount || 0,
+        nextInDays: BOX_DAYS[Math.min(it.box || 0, BOX_DAYS.length - 1)] };
+    }).sort(function (a, b) { return a.due < b.due ? -1 : 1; });
+    return { total: rows.length, rows: rows,
+      dueToday: rows.filter(function (r) { return r.due <= t; }).length,
+      dueTomorrow: rows.filter(function (r) { return r.due === dateKey(tomorrow); }).length,
+      dueThisWeek: rows.filter(function (r) { return r.due > t && r.due <= dateKey(week); }).length,
+      boxes: BOX_DAYS.map(function (d, i) { return { box: i, days: d,
+        count: rows.filter(function (r) { return r.box === i; }).length }; }) };
+  }
+  function resultSummary(score, seconds) {
+    score = score || {};
+    return { percent: score.percent || 0, correct: score.correct || 0,
+      wrong: score.wrongOnly != null ? score.wrongOnly : Math.max(0, (score.attempted || 0) - (score.correct || 0)),
+      skipped: score.skipped || 0, attempted: score.attempted || 0, total: score.total || 0,
+      accuracy: score.accuracy || 0, seconds: Math.max(0, Math.round(seconds || 0)) };
   }
 
   /* ---------- study plan ---------- */
@@ -432,6 +506,8 @@
     scalePattern: scalePattern, composeCBT: composeCBT, pickQuiz: pickQuiz,
     guessPaper: guessPaper, guessTest: guessTest,
     scoreTest: scoreTest, progressCalc: progressCalc, streakCalc: streakCalc,
+    scoreSeries: scoreSeries, topicProgress: topicProgress, streakCalendar: streakCalendar,
+    dailyGoalCalc: dailyGoalCalc, mistakeSchedule: mistakeSchedule, resultSummary: resultSummary,
     dateKey: dateKey, queueWrong: queueWrong, queueCorrect: queueCorrect,
     dueWrongIds: dueWrongIds, daysUntil: daysUntil, studyPlan: studyPlan,
     searchBank: searchBank, validEmail: validEmail, makeAccount: makeAccount,

@@ -96,3 +96,11 @@ Design system (light/dark tokens, spacing/type scale, chips, empty/error states,
 44px touch targets) + navigation: mobile bottom 5 tabs (Home, Papers, Quiz,
 Progress, Profile), desktop side rail, papers search + All/New/Done filter with
 status badges. Simple English only. No feature removed.
+
+## Test Yourself v1.5.0 (Phases 3–5 complete)
+- Result: score ring, correct/wrong/skipped, accuracy, time, subject bars, review filter (wrong/all), explanations where available, retry wrong only, share result.
+- Progress: score-over-time line chart, subject bars, weak topics, 28-day streak calendar, daily goal, mistake bank schedule (1/3/7/14 days).
+- Offline & Downloads screen: bank version, device data size, sync queue, check for new papers/app update, backup export. Content bundle updates without reinstall.
+- Accessibility: aria labels/live toast, focus rings, 44px targets, font size setting, reduced motion, dark mode.
+- Onboarding (3 slides, portion + daily goal), splash screen, simple English only.
+- Signing: Windows installer is unsigned (SmartScreen: More info → Run anyway). Android APK is debug-signed for direct install; Play Store needs a release keystore + Play Console account (see RELEASE-CHECKLIST.md).

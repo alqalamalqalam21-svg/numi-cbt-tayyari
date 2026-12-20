@@ -46,6 +46,11 @@ app.whenReady().then(async () => {
     // Guest login -> home
     await js(`document.getElementById('auth-guest').click()`);
     await sleep(600);
+    probe = await js(`({ onboarding: document.body.innerText.includes('Welcome to Test Yourself') })`);
+    if (!probe.onboarding) return fail('onboarding not shown for new guest');
+    await shot('01b-onboarding');
+    await js(`document.getElementById('ob-skip').click()`);
+    await sleep(600);
     probe = await js(`({ home: document.body.innerText.includes("Today's plan"),
       portionSwitch: !!document.querySelector('[data-portion]') })`);
     if (!probe.home) return fail('home not shown after guest login');
@@ -68,7 +73,10 @@ app.whenReady().then(async () => {
     await js(`window.confirm = () => true; document.getElementById('submit-test').click()`);
     await sleep(700);
     probe = await js(`({ result: document.body.innerText.includes('Result'),
+      ring: !!document.querySelector('.score-ring'),
+      share: !!document.getElementById('share-result'),
       history: window.__cbt.db().profiles.guest.history.length })`);
+    if (!probe.ring || !probe.share) return fail('result ring/share missing');
     if (!probe.result || probe.history !== 1) return fail('result/history after submit broken');
     await shot('05-result');
 
@@ -101,7 +109,7 @@ app.whenReady().then(async () => {
     for (const [screen, name] of [['guess', '09-guess'], ['plan', '10-plan'],
       ['progress', '11-progress'], ['settings', '12-settings'],
       ['profile', '13-profile'], ['help', '14-help'], ['search', '15-search'],
-      ['bookmarks', '16-bookmarks']]) {
+      ['bookmarks', '16-bookmarks'], ['downloads', '21-downloads']]) {
       await js(`window.__cbt.go('${screen}')`);
       await sleep(500);
       await shot(name);
