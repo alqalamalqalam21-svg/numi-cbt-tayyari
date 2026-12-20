@@ -184,3 +184,40 @@ html[data-theme="dark"] .chip.active{background:var(--teal-d);border-color:var(-
 }
 @media(min-width:901px){ .sidebar{width:248px;flex-basis:248px} }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Quiz screen UI (Phase 2): top bar, thin progress, fixed bottom nav,
+   palette bottom sheet, quit dialog. Only question/options scroll. */
+.quiz-screen{display:flex;flex-direction:column}
+.quiz-topbar{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-height:52px}
+.quiz-count{font-weight:800;font-size:var(--text-md);white-space:nowrap;flex:1;text-align:center}
+.quiz-timer{font-size:1em;padding:6px 12px;white-space:nowrap}
+.icon-btn{flex:0 0 44px;width:44px;height:44px;border-radius:12px;border:1px solid var(--border);
+  background:var(--card);color:var(--text);font-size:19px;font-weight:800}
+.icon-btn.flagged-on{color:var(--warn);border-color:var(--warn)}
+.quiz-progress{height:5px;margin:4px 0 14px}
+.quiz-scroll{overflow-y:auto;padding-bottom:104px;-webkit-overflow-scrolling:touch}
+.quiz-bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:160;display:flex;gap:12px;
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--card);
+  border-top:1px solid var(--border);box-shadow:0 -4px 18px rgba(11,30,58,.12)}
+.quiz-prev,.quiz-next{flex:1;min-height:52px;border-radius:14px;font-size:var(--text-md)}
+.quiz-prev{background:transparent;border:2px solid var(--border)}
+.quiz-prev:disabled{opacity:.4}
+@media(min-width:901px){.quiz-bottomnav{left:248px}}
+.sheet-overlay{position:fixed;inset:0;z-index:220;background:rgba(6,17,36,.55);
+  display:flex;align-items:flex-end;justify-content:center}
+.sheet-overlay[hidden]{display:none}
+.bottom-sheet{background:var(--card);color:var(--text);width:min(640px,100%);max-height:78vh;overflow:auto;
+  border-radius:18px 18px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));
+  box-shadow:0 -12px 40px rgba(0,0,0,.35)}
+.quit-sheet{border-radius:18px;margin:16px;width:min(420px,calc(100% - 32px))}
+.sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.palette button{min-height:44px}
+@media(max-width:400px){
+  .quiz-count{font-size:var(--text-sm)} .quiz-timer{padding:5px 8px;font-size:var(--text-sm)}
+  .icon-btn{flex-basis:40px;width:40px;height:40px}
+  .main{padding-left:12px;padding-right:12px}
+}
+@media(max-height:500px){ /* landscape phones */
+  .quiz-topbar{min-height:44px}.quiz-scroll{padding-bottom:88px}
+  .quiz-prev,.quiz-next{min-height:48px}
+}

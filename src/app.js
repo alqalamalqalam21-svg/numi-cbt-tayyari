@@ -224,11 +224,11 @@
       '<br><span id="net-status">' + (navigator.onLine ? '● Online' : '○ Offline — everything works') + '</span>' +
       '<br>v' + APP_VERSION + '</div></aside>' +
       '<main class="main" id="main"></main>' +
-      '<nav class="tabbar" aria-label="Main">' + TABS.map(function (t) {
+      (screen === 'test' ? '' : '<nav class="tabbar" aria-label="Main">' + TABS.map(function (t) {
         return '<button class="tab-btn' + (tabFor(screen) === t[0] ? ' active' : '') + '" data-nav="' + t[0] +
           '" aria-current="' + (tabFor(screen) === t[0] ? 'page' : 'false') + '"><span class="tab-icon">' + t[1] +
           '</span><span>' + t[2] + '</span></button>';
-      }).join('') + '</nav></div>';
+      }).join('') + '</nav>') + '</div>';
     app.querySelectorAll('[data-nav]').forEach(function (b) {
       b.addEventListener('click', function () { go(b.getAttribute('data-nav')); });
     });
@@ -385,6 +385,10 @@
         '<button class="btn small" id="dl-update">Download</button></div>';
     }
     if (bankUpdateMsg) banners += '<div class="notice">' + esc(bankUpdateMsg) + '</div>';
+    if (p.savedSession) banners += '<div class="notice">▶️ You have a saved quiz: <b>' + esc(p.savedSession.title) +
+      '</b> (Question ' + (p.savedSession.idx + 1) + ' of ' + p.savedSession.questionIds.length + '). ' +
+      '<button class="btn primary" id="resume-saved">Resume</button> ' +
+      '<button class="btn" id="discard-saved">Discard</button></div>';
     if (reminderDue()) {
       banners += '<div class="notice">⏰ <b>Daily quiz is pending!</b> Take today\'s quiz and keep your streak. ' +
         '<button class="btn primary" id="banner-quiz">Start quiz</button></div>';
@@ -435,6 +439,10 @@
     if (wq) wq.onclick = function () { startQuiz(20, prog.weak[0]); };
     var sg = document.getElementById('smart-go');
     if (sg) sg.onclick = function () { runSmartSuggestion(prog, dueWrong, countdown); };
+    var rs = document.getElementById('resume-saved');
+    if (rs) rs.onclick = resumeSavedSession;
+    var ds = document.getElementById('discard-saved');
+    if (ds) ds.onclick = function () { delete profile().savedSession; saveDb(true); render(); };
     var dl = document.getElementById('dl-update');
     if (dl) dl.onclick = function () { openExternal(updateInfo.url); };
   }
@@ -610,6 +618,41 @@
     newSession('quiz', 'Bookmarks Practice (' + qs.length + ' questions)', E.shuffle(qs, Math.random).slice(0, 50), true, null);
   }
 
+  function saveSessionProgress() {
+    if (!session) return;
+    profile().savedSession = {
+      kind: session.kind, title: session.title, portion: session.portion,
+      questionIds: session.questions.map(function (q) { return q.id; }),
+      answers: session.answers, flags: session.flags, revealed: session.revealed,
+      idx: session.idx, instant: session.instant, secondsLeft: session.secondsLeft
+    };
+    saveDb(true);
+  }
+  function resumeSavedSession() {
+    var saved = profile().savedSession;
+    if (!saved) return;
+    var questions = saved.questionIds.map(function (id) { return bank.byId[id]; }).filter(Boolean);
+    if (!questions.length) { delete profile().savedSession; saveDb(true); render(); return; }
+    session = {
+      kind: saved.kind, title: saved.title, portion: saved.portion, questions: questions,
+      answers: saved.answers, flags: saved.flags, revealed: saved.revealed || questions.map(function () { return false; }),
+      idx: Math.min(saved.idx || 0, questions.length - 1), instant: !!saved.instant,
+      secondsLeft: saved.secondsLeft, timerId: null, startedAt: Date.now()
+    };
+    delete profile().savedSession; saveDb(true);
+    go('test');
+    if (session.secondsLeft != null) startTimer();
+  }
+  function startTimer() {
+    if (!session || session.timerId) return;
+    session.timerId = setInterval(function () {
+      if (!session) return;
+      session.secondsLeft--;
+      var el = document.getElementById('timer');
+      if (el) { el.textContent = fmtTime(Math.max(0, session.secondsLeft)); el.classList.toggle('low', session.secondsLeft <= 60); }
+      if (session.secondsLeft <= 0) { clearInterval(session.timerId); session.timerId = null; finishTest(true); }
+    }, 1000);
+  }
   function renderTest(main) {
     if (!session) { go('home'); return; }
     var s = session, q = s.questions[s.idx];
@@ -635,31 +678,46 @@
     }
     var palette = s.questions.map(function (_, i) {
       var cls = (s.answers[i] != null ? 'answered ' : '') + (s.flags[i] ? 'flagged ' : '') + (i === s.idx ? 'current' : '');
-      return '<button class="' + cls + '" data-goto="' + i + '">' + (i + 1) + (s.flags[i] ? ' ⚑' : '') + '</button>';
+      return '<button class="' + cls + '" data-goto="' + i + '" aria-label="Question ' + (i + 1) +
+        (s.answers[i] != null ? ', answered' : ', not answered') + (s.flags[i] ? ', flagged' : '') + '">' +
+        (i + 1) + (s.flags[i] ? ' ⚑' : '') + '</button>';
     }).join('');
+    var last = s.idx >= s.questions.length - 1;
     main.innerHTML =
-      '<div class="test-head"><div><h1 style="font-size:1.35em">' + esc(s.title) + '</h1>' +
-      '<div class="muted">Question ' + (s.idx + 1) + ' / ' + s.questions.length + ' • Answered: ' + answered + '</div></div>' +
-      (s.secondsLeft != null ? '<div class="timer' + (s.secondsLeft <= 60 ? ' low' : '') + '" id="timer">' + fmtTime(s.secondsLeft) + '</div>' : '') +
+      '<div class="quiz-screen">' +
+      '<div class="quiz-topbar">' +
+      '<button class="icon-btn" id="quit-test" aria-label="Back">←</button>' +
+      '<div class="quiz-count">Question ' + (s.idx + 1) + ' of ' + s.questions.length + '</div>' +
+      (s.secondsLeft != null ? '<div class="timer quiz-timer' + (s.secondsLeft <= 60 ? ' low' : '') + '" id="timer">' + fmtTime(s.secondsLeft) + '</div>' : '<span></span>') +
+      '<button class="icon-btn' + (s.flags[s.idx] ? ' flagged-on' : '') + '" id="flag-q" aria-label="Flag for review" title="Flag for review">⚑</button>' +
+      '<button class="icon-btn" id="palette-open" aria-label="All questions" title="All questions">▦</button>' +
       '</div>' +
-      '<div class="progressbar"><div style="width:' + Math.round(answered / s.questions.length * 100) + '%"></div></div>' +
-      '<div class="test-grid"><div class="card">' +
+      '<div class="progressbar quiz-progress"><div style="width:' + Math.round((s.idx + 1) / s.questions.length * 100) + '%"></div></div>' +
+      '<div class="quiz-scroll" id="quiz-scroll"><div class="card quiz-card">' +
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">' +
       '<div><span class="badge teal">' + esc(q.subject) + '</span> ' +
       (q.topic ? '<span class="badge">' + esc(q.topic) + '</span>' : '') + '</div>' + bookmarkBtn(q.id) + '</div>' +
-      '<div class="q-text">Q' + (s.idx + 1) + '. ' + esc(q.question) + '</div>' +
+      '<div class="q-text">' + esc(q.question) + '</div>' +
       '<div class="options">' + options + '</div>' + feedback +
-      '<div class="btn-row">' +
-      '<button class="btn" id="prev-q" ' + (s.idx === 0 ? 'disabled' : '') + '>← Pichla</button>' +
-      '<button class="btn" id="flag-q">' + (s.flags[s.idx] ? '⚑ Remove flag' : '⚑ Flag (review later)') + '</button>' +
-      (s.idx < s.questions.length - 1
-        ? '<button class="btn primary" id="next-q">Next question →</button>'
-        : '<button class="btn gold" id="finish-q">Submit test ✓</button>') +
+      '<p class="small muted" style="margin-bottom:0">' + esc(s.title) + ' • Answered: ' + answered + '/' + s.questions.length + '</p>' +
       '</div></div>' +
-      '<div class="card"><h3 style="margin-top:0">Question Palette</h3><div class="palette">' + palette + '</div>' +
-      '<p class="small muted">Teal = answered • ⚑ = flag • Click a number to jump to that question.</p>' +
+      '<div class="quiz-bottomnav">' +
+      '<button class="btn quiz-prev" id="prev-q" ' + (s.idx === 0 ? 'disabled' : '') + '>← Previous</button>' +
+      (last ? '<button class="btn gold quiz-next" id="finish-q">Submit ✓</button>'
+            : '<button class="btn primary quiz-next" id="next-q">Next →</button>') +
+      '</div>' +
+      '<div class="sheet-overlay" id="palette-sheet" hidden><div class="bottom-sheet" role="dialog" aria-label="All questions">' +
+      '<div class="sheet-head"><h3 style="margin:0">All questions</h3>' +
+      '<button class="icon-btn" id="palette-close" aria-label="Close">✕</button></div>' +
+      '<div class="palette">' + palette + '</div>' +
+      '<p class="small muted">Teal = answered • ⚑ = flagged • Tap a number to jump.</p>' +
       '<button class="btn gold" id="submit-test" style="width:100%">Submit (' + answered + '/' + s.questions.length + ')</button>' +
-      '<button class="btn danger" id="quit-test" style="width:100%;margin-top:8px">Test chor do</button></div></div>';
+      '</div></div>' +
+      '<div class="sheet-overlay" id="quit-dialog" hidden><div class="bottom-sheet quit-sheet" role="alertdialog" aria-label="Quit quiz">' +
+      '<h3 style="margin-top:0">Quit quiz?</h3><p class="muted">Your progress will be saved.</p>' +
+      '<div class="btn-row"><button class="btn primary" id="quit-resume">Resume</button>' +
+      '<button class="btn danger" id="quit-confirm">Quit</button></div>' +
+      '</div></div></div>';
     bindBookmarks(main);
     main.querySelectorAll('[data-opt]').forEach(function (b) {
       b.addEventListener('click', function () { chooseOption(Number(b.getAttribute('data-opt'))); });
@@ -668,18 +726,40 @@
       b.addEventListener('click', function () { session.idx = Number(b.getAttribute('data-goto')); render(); });
     });
     var prev = document.getElementById('prev-q');
-    if (prev) prev.onclick = function () { session.idx--; render(); };
+    if (prev) prev.onclick = function () { if (session.idx > 0) { session.idx--; render(); } };
     var next = document.getElementById('next-q');
-    if (next) next.onclick = function () { session.idx++; render(); };
+    if (next) next.onclick = function () { if (session.idx < session.questions.length - 1) { session.idx++; render(); } };
     var fin = document.getElementById('finish-q');
     if (fin) fin.onclick = function () { confirmFinish(); };
     document.getElementById('flag-q').onclick = function () {
       session.flags[session.idx] = !session.flags[session.idx]; render();
     };
     document.getElementById('submit-test').onclick = confirmFinish;
-    document.getElementById('quit-test').onclick = function () {
-      if (confirm('Leave the test? Progress will not be saved.')) { session = null; go('home'); }
+    var sheet = document.getElementById('palette-sheet');
+    document.getElementById('palette-open').onclick = function () { sheet.hidden = false; };
+    document.getElementById('palette-close').onclick = function () { sheet.hidden = true; };
+    sheet.addEventListener('click', function (ev) { if (ev.target === sheet) sheet.hidden = true; });
+    var quitDialog = document.getElementById('quit-dialog');
+    document.getElementById('quit-test').onclick = function () { quitDialog.hidden = false; };
+    document.getElementById('quit-resume').onclick = function () { quitDialog.hidden = true; };
+    document.getElementById('quit-confirm').onclick = function () {
+      saveSessionProgress();
+      if (session.timerId) clearInterval(session.timerId);
+      session = null; go('home'); toast('Quiz saved — resume it from Home.');
     };
+    var scroll = document.getElementById('quiz-scroll'), touchX = null, touchY = null;
+    scroll.addEventListener('touchstart', function (ev) {
+      touchX = ev.changedTouches[0].clientX; touchY = ev.changedTouches[0].clientY;
+    }, { passive: true });
+    scroll.addEventListener('touchend', function (ev) {
+      if (touchX === null) return;
+      var dx = ev.changedTouches[0].clientX - touchX;
+      var dy = ev.changedTouches[0].clientY - touchY;
+      touchX = null;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      if (dx < 0 && session.idx < session.questions.length - 1) { session.idx++; render(); }
+      else if (dx > 0 && session.idx > 0) { session.idx--; render(); }
+    }, { passive: true });
   }
   function chooseOption(i) {
     if (!session) return;
@@ -709,6 +789,7 @@
     var p = profile();
     var today = E.dateKey(new Date());
     // History + wrong-question spaced repetition.
+    delete p.savedSession;
     p.history.push({
       date: today, portion: s.portion, kind: s.kind, title: s.title,
       total: score.total, correct: score.correct, percent: score.percent,

@@ -79,6 +79,15 @@ app.whenReady().then(async () => {
     probe = await js(`({ feedback: /Correct answer|Correct|Wrong/.test(document.body.innerText) })`);
     if (!probe.feedback) return fail('quiz instant feedback missing');
     await shot('06-quiz');
+    // Quiz UI: 390px width, palette hidden, bottom nav visible
+    win.setSize(390, 800); await sleep(500);
+    probe = await js(`({ sheetHidden: document.getElementById('palette-sheet').hidden,
+      bottomNav: !!document.querySelector('.quiz-bottomnav'),
+      count: document.body.innerText.includes('Question 1 of') })`);
+    console.log('quiz mobile probe:', JSON.stringify(probe));
+    if (!probe.sheetHidden || !probe.bottomNav || !probe.count) return fail('quiz mobile UI broken');
+    await shot('20-quiz-mobile');
+    win.setSize(1280, 860); await sleep(400);
 
     // Papers -> read solved
     await js(`window.__cbt.go('papers')`); await sleep(400);
