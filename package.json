@@ -68,5 +68,5 @@
     "sync-bank": "node scripts/sync-bank.js",
     "test": "node test/run-tests.js"
   },
-  "version": "1.1.0"
+  "version": "1.2.0"
 }

@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var E = window.CbtEngine;
-  var APP_VERSION = (window.cbtApp && window.cbtApp.version) || '1.0.0';
+  var APP_VERSION = (window.cbtApp && window.cbtApp.version) || '1.2.0';
   var REPO = (window.cbtApp && window.cbtApp.repo) || 'alqalamalqalam21-svg/numi-cbt-tayyari';
 
   /* ---------- bank ---------- */
@@ -178,6 +178,7 @@
   var openPaper = null;    // paper index
   var guessSubject = 'All';
   var searchState = { q: '', both: false };
+  var paperFilter = { q: '', status: 'All' };
   var updateInfo = null;   // {version, url}
   var bankUpdateMsg = '';
   var remindedToday = '';
@@ -190,6 +191,17 @@
     ['profile', '👤 Profile'], ['settings', '⚙️ Settings'], ['help', '❓ Help / Guide']
   ];
 
+  var TABS = [
+    ['home', '🏠', 'Home'], ['papers', '📄', 'Papers'], ['quiz', '⚡', 'Quiz'],
+    ['progress', '📈', 'Progress'], ['profile', '👤', 'Profile']
+  ];
+  function tabFor(scr) {
+    if (scr === 'papers' || scr === 'paperRead') return 'papers';
+    if (['quiz', 'cbt', 'guess', 'test', 'result'].indexOf(scr) >= 0) return 'quiz';
+    if (['progress', 'plan', 'bookmarks', 'search'].indexOf(scr) >= 0) return 'progress';
+    if (['profile', 'settings', 'help'].indexOf(scr) >= 0) return 'profile';
+    return 'home';
+  }
   function render() {
     applySettings();
     var app = document.getElementById('app');
@@ -211,7 +223,12 @@
       '<br>Bank: ' + esc(bankMeta.version || 'embedded') +
       '<br><span id="net-status">' + (navigator.onLine ? '● Online' : '○ Offline — everything works') + '</span>' +
       '<br>v' + APP_VERSION + '</div></aside>' +
-      '<main class="main" id="main"></main></div>';
+      '<main class="main" id="main"></main>' +
+      '<nav class="tabbar" aria-label="Main">' + TABS.map(function (t) {
+        return '<button class="tab-btn' + (tabFor(screen) === t[0] ? ' active' : '') + '" data-nav="' + t[0] +
+          '" aria-current="' + (tabFor(screen) === t[0] ? 'page' : 'false') + '"><span class="tab-icon">' + t[1] +
+          '</span><span>' + t[2] + '</span></button>';
+      }).join('') + '</nav></div>';
     app.querySelectorAll('[data-nav]').forEach(function (b) {
       b.addEventListener('click', function () { go(b.getAttribute('data-nav')); });
     });
@@ -759,16 +776,55 @@
   }
 
   /* ---------- read papers ---------- */
+  function paperStatus(p, paper) {
+    var best = null;
+    (p.history || []).forEach(function (h) {
+      if (h.title && h.title.indexOf(paper.title) >= 0 && (best === null || h.percent > best)) best = h.percent;
+    });
+    return best === null ? { label: 'New', cls: 'gold', done: false }
+      : { label: 'Done • ' + best + '%', cls: 'good', done: true };
+  }
   function renderPapers(main) {
     var p = profile();
     var papers = E.portionPapers(bank, p.portion);
-    main.innerHTML = topbar('Read Papers', p.portion + ' — ' + papers.length + ' past papers, solved with correct answers highlighted') +
-      papers.map(function (paper) {
-        return '<button class="list-item" data-paper="' + paper.index + '"><span><b>' + esc(paper.title) + '</b>' +
-          (paper.note ? '<div class="small muted">' + esc(paper.note) + '</div>' : '') + '</span>' +
-          '<span class="badge teal">' + paper.questions.length + ' questions</span></button>';
-      }).join('');
+    var q = paperFilter.q.trim().toLowerCase();
+    var shown = papers.filter(function (paper) {
+      var st = paperStatus(p, paper);
+      if (paperFilter.status === 'New' && st.done) return false;
+      if (paperFilter.status === 'Done' && !st.done) return false;
+      return !q || (paper.title + ' ' + (paper.note || '')).toLowerCase().indexOf(q) >= 0;
+    });
+    var chips = ['All', 'New', 'Done'].map(function (f) {
+      return '<button class="chip' + (paperFilter.status === f ? ' active' : '') + '" data-pfilter="' + f + '">' + f + '</button>';
+    }).join('');
+    main.innerHTML = topbar('Papers', p.portion + ' — ' + papers.length + ' past papers, solved with correct answers highlighted') +
+      '<div class="searchbar"><input id="paper-search" type="search" placeholder="Search papers by name or year…" value="' + esc(paperFilter.q) + '" aria-label="Search papers"></div>' +
+      '<div class="chip-row" role="group" aria-label="Filter papers">' + chips +
+      '<span class="small muted">' + shown.length + ' shown</span></div>' +
+      (shown.length ? shown.map(function (paper) {
+        var st = paperStatus(p, paper);
+        return '<button class="list-item paper-card" data-paper="' + paper.index + '"><span><b>' + esc(paper.title) + '</b>' +
+          (paper.note ? '<div class="small muted">' + esc(paper.note) + '</div>' : '') +
+          '<div class="small muted">' + esc(p.portion) + '</div></span>' +
+          '<span class="paper-badges"><span class="badge ' + st.cls + '">' + st.label + '</span>' +
+          '<span class="badge teal">' + paper.questions.length + ' questions</span></span></button>';
+      }).join('')
+      : '<div class="empty-state"><div class="empty-icon">📄</div><h3>No papers found</h3>' +
+        '<p class="muted">Try a different search or filter.</p>' +
+        '<button class="btn primary" id="paper-clear">Clear search</button></div>');
     bindPortionSwitch(main);
+    var search = document.getElementById('paper-search');
+    search.addEventListener('input', function () {
+      paperFilter.q = search.value;
+      var pos = search.selectionStart; render();
+      var again = document.getElementById('paper-search');
+      if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+    });
+    main.querySelectorAll('[data-pfilter]').forEach(function (b) {
+      b.addEventListener('click', function () { paperFilter.status = b.getAttribute('data-pfilter'); render(); });
+    });
+    var clear = document.getElementById('paper-clear');
+    if (clear) clear.onclick = function () { paperFilter = { q: '', status: 'All' }; render(); };
     main.querySelectorAll('[data-paper]').forEach(function (b) {
       b.addEventListener('click', function () { openPaper = Number(b.getAttribute('data-paper')); go('paperRead'); });
     });
@@ -777,12 +833,12 @@
     var paper = bank.papers[openPaper];
     if (!paper) { go('papers'); return; }
     main.innerHTML = topbar(paper.title, paper.questions.length + ' questions • correct answers in green • tap ★ to bookmark') +
-      '<div class="btn-row" style="margin:0 0 16px"><button class="btn" id="back-papers">← Saaray papers</button>' +
-      '<button class="btn primary" id="paper-test">🖥️ Is paper ka test do</button></div>' +
+      '<div class="btn-row" style="margin:0 0 16px"><button class="btn" id="back-papers">← All papers</button>' +
+      '<button class="btn primary" id="paper-test">🖥️ Take this paper test</button></div>' +
       paper.questions.map(function (q, i) {
         return questionCard(q, { showAnswer: true, number: q.number || i + 1 });
       }).join('') +
-      '<div class="btn-row"><button class="btn primary" id="paper-test-2">🖥️ Is paper ka test do</button></div>';
+      '<div class="btn-row"><button class="btn primary" id="paper-test-2">🖥️ Take this paper test</button></div>';
     bindPortionSwitch(main);
     bindBookmarks(main);
     document.getElementById('back-papers').onclick = function () { go('papers'); };
@@ -841,7 +897,7 @@
       '</div>' +
       plan.days.map(function (day) {
         return '<div class="card" style="margin-top:14px"><h3 style="margin-top:0">' +
-          (day.isToday ? '📌 Aaj — ' : '') + esc(day.date) + ' • Focus: ' + esc(day.focus) + '</h3>' +
+          (day.isToday ? '📌 Today — ' : '') + esc(day.date) + ' • Focus: ' + esc(day.focus) + '</h3>' +
           day.tasks.map(function (t, i) {
             var done = isPlanDone(day.date, i);
             return '<div class="switch-row"><span>' + (done ? '✅ ' : '⬜ ') + esc(t.label) + '</span>' +
@@ -963,6 +1019,13 @@
       '<div class="btn-row"><button class="btn primary" id="profile-save">Save</button>' +
       '<button class="btn" id="logout">Logout</button></div></div>' +
 
+      '<div class="card" style="margin-top:16px"><h2>More</h2><div class="btn-row" style="margin-top:0">' +
+      '<button class="btn" data-more="plan">🗓️ Study Plan</button>' +
+      '<button class="btn" data-more="bookmarks">★ Bookmarks</button>' +
+      '<button class="btn" data-more="search">🔍 Search</button>' +
+      '<button class="btn" data-more="guess">🎯 Guess Paper</button>' +
+      '<button class="btn" data-more="settings">⚙️ Settings</button>' +
+      '<button class="btn" data-more="help">❓ Help / Guide</button></div></div>' +
       '<div class="card" style="margin-top:16px"><h2>☁️ Cloud Sync ' +
       (cloudOn ? '<span class="badge good">ON</span>' : '<span class="badge gold">OFF — setup needed</span>') + '</h2>' +
       '<p class="muted">' + esc(window.CbtCloud ? CbtCloud.ACTIVATION_NOTE : '') + '</p>' +
@@ -989,6 +1052,9 @@
       '<p class="muted">Your account and all progress on this device will be deleted. This cannot be undone.</p>' +
       '<button class="btn danger" id="delete-account">Delete my account</button></div>';
     bindPortionSwitch(main);
+    main.querySelectorAll('[data-more]').forEach(function (b) {
+      b.addEventListener('click', function () { go(b.getAttribute('data-more')); });
+    });
     document.getElementById('profile-save').onclick = function () {
       p.name = document.getElementById('profile-name').value.trim();
       p.portion = document.getElementById('profile-portion').value;
@@ -1019,7 +1085,7 @@
         if (!row || !row.data) { toast('No cloud data found for this account'); return; }
         if (!confirm('Cloud progress will replace progress on this device. Continue?')) return;
         db.profiles[db.sessionKey] = Object.assign(defaultProfile(p.name, p.email, false), row.data);
-        saveDb(true); render(); toast('Cloud se progress aa gaya ✓');
+        saveDb(true); render(); toast('Progress downloaded from cloud ✓');
       }).catch(function (e) { toast('Cloud error: ' + e.message); });
     };
     document.getElementById('export-btn').onclick = exportBackup;
@@ -1212,7 +1278,7 @@
   }
   function smartSuggestionCard(prog, dueWrong, countdown) {
     var s = smartSuggestion(prog, dueWrong, countdown);
-    return '<div class="card" style="margin-top:16px;border-color:var(--teal)"><h3 style="margin-top:0">💡 Aaj ki suggestion</h3>' +
+    return '<div class="card" style="margin-top:16px;border-color:var(--teal)"><h3 style="margin-top:0">💡 Suggestion for today</h3>' +
       '<p style="margin:4px 0 10px">' + esc(s.text) + '</p>' +
       '<button class="btn primary" id="smart-go">' + esc(s.btn) + '</button></div>';
   }

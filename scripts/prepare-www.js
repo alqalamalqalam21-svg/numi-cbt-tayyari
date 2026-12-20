@@ -3,7 +3,7 @@ fs.rmSync('www',{recursive:true,force:true}); fs.mkdirSync('www',{recursive:true
 for(const f of fs.readdirSync('src')) fs.copyFileSync(path.join('src',f),path.join('www',f));
 const bank=JSON.parse(fs.readFileSync('data/bank.json','utf8'));
 const meta=JSON.parse(fs.readFileSync('data/bank-version.json','utf8'));
-fs.writeFileSync('www/bank.js','window.cbtBank={bank:'+JSON.stringify(bank)+',meta:'+JSON.stringify(meta)+'};window.cbtApp={version:"1.1.0",repo:"alqalamalqalam21-svg/numi-cbt-tayyari"};');
+fs.writeFileSync('www/bank.js','window.cbtBank={bank:'+JSON.stringify(bank)+',meta:'+JSON.stringify(meta)+'};window.cbtApp={version:"1.2.0",repo:"alqalamalqalam21-svg/numi-cbt-tayyari"};');
 let html=fs.readFileSync('www/index.html','utf8');
 html=html.replace('<script src="app.js"></script>','<script src="bank.js"></script><script src="app.js"></script>');
 fs.writeFileSync('www/index.html',html);

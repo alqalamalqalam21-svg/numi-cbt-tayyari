@@ -90,3 +90,9 @@ npm run dist       # build Windows NSIS installer into dist/
 ## Test Yourself v1.1.0
 
 Simple English only. Continue with Google login is built in (Supabase Auth OAuth, redirect `testyourself://auth-callback`). Google provider must be enabled in Supabase Auth with a Google Cloud OAuth client before Google login can complete; email login and cloud sync work now.
+
+## Test Yourself v1.2.0 (Phase 2)
+Design system (light/dark tokens, spacing/type scale, chips, empty/error states,
+44px touch targets) + navigation: mobile bottom 5 tabs (Home, Papers, Quiz,
+Progress, Profile), desktop side rail, papers search + All/New/Done filter with
+status badges. Simple English only. No feature removed.
