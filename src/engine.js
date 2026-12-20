@@ -1,4 +1,4 @@
-// NUMI CBT Tayyari — pure engine (no DOM, no Electron).
+// Test Yourself — pure engine (no DOM, no Electron).
 // Runs in the renderer (window.CbtEngine) and in Node tests (module.exports).
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -357,12 +357,12 @@
       var focus = rotation[i % rotation.length];
       var tasks = [
         { kind: 'quiz', label: 'Quiz 20 — ' + focus, subject: focus, count: 20 },
-        { kind: 'paper', label: 'Aik past paper parho (solved)', count: 1 }
+        { kind: 'paper', label: 'Read one past paper (solved)', count: 1 }
       ];
       if ((opts.wrongDue || 0) > 0 || i > 0) {
-        tasks.push({ kind: 'wrong', label: 'Ghalat sawal dobara practice', count: Math.min(20, Math.max(5, opts.wrongDue || 10)) });
+        tasks.push({ kind: 'wrong', label: 'Practice wrong questions again', count: Math.min(20, Math.max(5, opts.wrongDue || 10)) });
       }
-      if (i % 2 === 1) tasks.push({ kind: 'cbt', label: 'CBT test 50 sawal (timer ke saath)', count: 50 });
+      if (i % 2 === 1) tasks.push({ kind: 'cbt', label: 'CBT test 50 questions (with timer)', count: 50 });
       if (i === 6) tasks.push({ kind: 'guess', label: 'Guess paper test 50', count: 50 });
       days.push({ date: dateKey(d), focus: focus, tasks: tasks, isToday: i === 0 });
     }

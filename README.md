@@ -1,4 +1,4 @@
-# NUMI CBT Tayyari
+# Test Yourself
 
 Junior Clerk + Constable BPS-7 CBT test preparation — desktop Windows app (Electron).
 Simple English + Roman Urdu labels. **100% offline** after install; internet only for
@@ -6,7 +6,7 @@ update checks and (once configured) cloud sync.
 
 ## Download
 Latest Windows installer: see [Releases](https://github.com/alqalamalqalam21-svg/numi-cbt-tayyari/releases/latest)
-— `NUMI-CBT-Tayyari-Setup-1.0.0.exe`. Windows may show a SmartScreen warning because the
+— `Test-Yourself-Setup-1.1.0.exe`. Windows may show a SmartScreen warning because the
 installer is not code-signed yet: **More info → Run anyway**.
 
 ## Features (Phase 1)
@@ -85,3 +85,8 @@ npm run dist       # build Windows NSIS installer into dist/
 - **Later (advanced):** tabbed/resizable panels, AI assistant for weak-area + guess
   suggestions (rule-based for now), automation/macros, plugins/extensions,
   2FA login (with cloud), permission controls + activity logs.
+
+
+## Test Yourself v1.1.0
+
+Simple English only. Continue with Google login is built in (Supabase Auth OAuth, redirect `testyourself://auth-callback`). Google provider must be enabled in Supabase Auth with a Google Cloud OAuth client before Google login can complete; email login and cloud sync work now.

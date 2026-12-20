@@ -1,4 +1,4 @@
-// NUMI CBT Tayyari — automated tests (node test/run-tests.js)
+// Test Yourself — automated tests (node test/run-tests.js)
 // Covers: bank integrity, CBT composition (JC pattern + Constable mixed),
 // quiz, guess-paper frequency, scoring, progress, streak, study plan,
 // wrong-question spaced repetition, local account auth, search, sync queue.

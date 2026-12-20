@@ -1,5 +1,5 @@
 {
-  "author": "NUMI CBT Tayyari",
+  "author": "Test Yourself",
   "build": {
     "appId": "com.numicbt.tayyari",
     "directories": {
@@ -21,18 +21,18 @@
       "createStartMenuShortcut": true,
       "installerIcon": "build/icon.ico",
       "oneClick": false,
-      "shortcutName": "NUMI CBT Tayyari",
-      "uninstallDisplayName": "NUMI CBT Tayyari",
+      "shortcutName": "Test Yourself",
+      "uninstallDisplayName": "Test Yourself",
       "uninstallerIcon": "build/icon.ico"
     },
-    "productName": "NUMI CBT Tayyari",
+    "productName": "Test Yourself",
     "publish": {
       "owner": "alqalamalqalam21-svg",
       "provider": "github",
       "repo": "numi-cbt-tayyari"
     },
     "win": {
-      "artifactName": "NUMI-CBT-Tayyari-Setup-${version}.${ext}",
+      "artifactName": "Test-Yourself-Setup-${version}.${ext}",
       "icon": "build/icon.ico",
       "target": [
         {
@@ -42,9 +42,17 @@
           "target": "nsis"
         }
       ]
-    }
+    },
+    "protocols": [
+      {
+        "name": "Test Yourself Auth",
+        "schemes": [
+          "testyourself"
+        ]
+      }
+    ]
   },
-  "description": "NUMI CBT Tayyari \u2014 Junior Clerk + Constable BPS-7 CBT test preparation for Windows: pattern CBT tests with timer and palette, daily quiz, solved past papers, guess paper, study plan and progress. Works 100% offline; cloud sync ON (Supabase preset).",
+  "description": "Test Yourself \u2014 Junior Clerk + Constable BPS-7 CBT practice for Windows and Android. Simple English. Works offline; cloud sync ON; Google login ready.",
   "devDependencies": {
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8"
@@ -60,5 +68,5 @@
     "sync-bank": "node scripts/sync-bank.js",
     "test": "node test/run-tests.js"
   },
-  "version": "1.0.1"
+  "version": "1.1.0"
 }

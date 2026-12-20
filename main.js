@@ -1,4 +1,4 @@
-// NUMI CBT Tayyari — Electron main process.
+// Test Yourself — Electron main process.
 // Window + on-disk data store (userData/numicbt-data.json) + export/import
 // dialogs + downloaded question-bank storage. All app logic lives in src/.
 const { app, BrowserWindow, Menu, ipcMain, dialog, shell, Tray, Notification, safeStorage, nativeImage } = require('electron');
@@ -7,13 +7,26 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { createDataStore } = require('./lib/datastore');
 
+app.setAsDefaultProtocolClient('testyourself');
+function handleDeepLink(url) {
+  if (!url || String(url).indexOf('testyourself://auth-callback') !== 0) return;
+  if (!mainWindow) createWindow();
+  showMainWindow();
+  setTimeout(() => { if (mainWindow) mainWindow.webContents.send('cbt:auth-callback', String(url)); }, 800);
+}
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => { showMainWindow(); });
+  app.on('second-instance', (event, argv) => {
+    showMainWindow();
+    const link = (argv || []).find((a) => String(a).indexOf('testyourself://') === 0);
+    if (link) handleDeepLink(link);
+  });
+  app.on('open-url', (event, url) => { event.preventDefault(); handleDeepLink(url); });
 }
 
 let store = null;
+let mainWindow = null;
 // Encryption-at-rest key: random 32-byte key, itself encrypted with
 // Electron safeStorage (Windows DPAPI) when available, kept in userData.
 function getStoreKey() {
@@ -60,7 +73,7 @@ ipcMain.on('cbt:save-data-sync', (event, json) => {
 ipcMain.handle('cbt:export-data', async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const result = await dialog.showSaveDialog(win, {
-    title: 'Export NUMI CBT progress (backup)',
+    title: 'Export Test Yourself progress (backup)',
     defaultPath: 'numicbt-progress-backup.json',
     filters: [{ name: 'JSON files', extensions: ['json'] }]
   });
@@ -71,7 +84,7 @@ ipcMain.handle('cbt:export-data', async (event) => {
 ipcMain.handle('cbt:import-data', async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const result = await dialog.showOpenDialog(win, {
-    title: 'Import NUMI CBT progress (backup)',
+    title: 'Import Test Yourself progress (backup)',
     properties: ['openFile'],
     filters: [{ name: 'JSON files', extensions: ['json'] }]
   });
@@ -125,14 +138,13 @@ ipcMain.handle('cbt:save-downloaded-bank', async (event, payload) => {
   } catch (e) { return false; }
 });
 ipcMain.handle('cbt:open-external', async (event, url) => {
-  if (/^https:\/\/(github\.com|supabase\.com)\//.test(String(url))) {
+  if (/^https:\/\/([a-z0-9-]+\.)?(github\.com|supabase\.co|supabase\.com)\//.test(String(url))) {
     await shell.openExternal(url);
     return true;
   }
   return false;
 });
 
-let mainWindow = null;
 function showMainWindow() {
   if (mainWindow) {
     if (mainWindow.isMinimized()) mainWindow.restore();
@@ -142,7 +154,7 @@ function showMainWindow() {
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1220, height: 820, minWidth: 900, minHeight: 600,
-    title: 'NUMI CBT Tayyari',
+    title: 'Test Yourself',
     icon: path.join(__dirname, 'build', 'icon.png'),
     backgroundColor: '#0b1e3a',
     webPreferences: {
@@ -162,11 +174,11 @@ function createTray() {
   try {
     const icon = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: 32, height: 32 });
     tray = new Tray(icon);
-    tray.setToolTip('NUMI CBT Tayyari');
+    tray.setToolTip('Test Yourself');
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: 'NUMI CBT Tayyari kholo', click: () => { if (!mainWindow) createWindow(); showMainWindow(); } },
+      { label: 'Open Test Yourself', click: () => { if (!mainWindow) createWindow(); showMainWindow(); } },
       {
-        label: '⚡ Roz ka Quiz shuru karo',
+        label: '⚡ Start Daily Quiz',
         click: () => {
           if (!mainWindow) createWindow();
           showMainWindow();
@@ -176,7 +188,7 @@ function createTray() {
         }
       },
       { type: 'separator' },
-      { label: 'Band karo (Quit)', click: () => app.quit() }
+      { label: 'Quit', click: () => app.quit() }
     ]));
     tray.on('click', () => { if (!mainWindow) createWindow(); showMainWindow(); });
   } catch (e) { /* tray is a bonus; app works without it */ }
@@ -184,7 +196,7 @@ function createTray() {
 ipcMain.handle('cbt:notify', async (event, payload) => {
   try {
     if (Notification.isSupported()) {
-      const n = new Notification({ title: String(payload.title || 'NUMI CBT Tayyari'), body: String(payload.body || '') });
+      const n = new Notification({ title: String(payload.title || 'Test Yourself'), body: String(payload.body || '') });
       n.on('click', () => { if (!mainWindow) createWindow(); showMainWindow(); });
       n.show();
       return true;

@@ -1,4 +1,4 @@
-// NUMI CBT Tayyari — cloud sync layer (preset ON, v1.0.1).
+// Test Yourself — cloud sync layer (preset ON, v1.0.1).
 //
 // HONEST STATUS: cloud sync is NOT active until the user creates a free
 // Supabase (or Firebase) project and pastes its URL + anon key in
@@ -8,7 +8,7 @@
 //
 // Activation (user, ~5 minutes, free):
 //   1. supabase.com par free account + new project banao.
-//   2. SQL editor mein ye table banao:
+//   2. Create this table in SQL Editor:
 //        create table numi_progress (
 //          user_email text primary key,
 //          data jsonb not null,
@@ -17,9 +17,9 @@
 //        alter table numi_progress enable row level security;
 //        create policy "own rows" on numi_progress
 //          for all using (true) with check (true);
-//      (Phase 2 mein isay Supabase Auth ke saath tight kiya jayega.)
+//      (Google login uses Supabase Auth.)
 //   3. Project Settings > API se Project URL + anon public key copy karke
-//      app ke Profile > Cloud mein paste karo. Bas — sync ON.
+//      Paste them in Profile > Cloud. Sync will turn ON.
 (function (root) {
   'use strict';
   var DEFAULT_CONFIG = { provider: 'supabase', url: 'https://tjknmonucdalsixpsuvg.supabase.co', anonKey: 'sb_publishable_Vmixd7SukobsofDD-EwQdg_4CaovvnZ' };
@@ -61,13 +61,58 @@
     });
   };
 
+  var GOOGLE_REDIRECT = 'testyourself://auth-callback';
+  function googleAuthorizeUrl(cfg, redirectTo) {
+    var base = String((cfg && cfg.url) || DEFAULT_CONFIG.url).replace(/\/$/, '');
+    return base + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(redirectTo || GOOGLE_REDIRECT);
+  }
+  function googleEnabled(cfg) {
+    var base = String((cfg && cfg.url) || DEFAULT_CONFIG.url).replace(/\/$/, '');
+    var key = (cfg && cfg.anonKey) || DEFAULT_CONFIG.anonKey;
+    return fetch(base + '/auth/v1/settings', { headers: { apikey: key } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { return !!(j && j.external && j.external.google); })
+      .catch(function () { return false; });
+  }
+  function parseAuthCallback(url) {
+    var text = String(url || '');
+    var hash = text.indexOf('#') >= 0 ? text.slice(text.indexOf('#') + 1) : '';
+    var query = text.indexOf('?') >= 0 ? text.slice(text.indexOf('?') + 1).split('#')[0] : '';
+    var out = {};
+    [query, hash].forEach(function (part) {
+      part.split('&').forEach(function (pair) {
+        if (!pair) return;
+        var i = pair.indexOf('=');
+        var k = decodeURIComponent(i >= 0 ? pair.slice(0, i) : pair);
+        var v = decodeURIComponent(i >= 0 ? pair.slice(i + 1) : '');
+        out[k] = v;
+      });
+    });
+    return out;
+  }
+  function fetchAuthUser(cfg, accessToken) {
+    var base = String((cfg && cfg.url) || DEFAULT_CONFIG.url).replace(/\/$/, '');
+    var key = (cfg && cfg.anonKey) || DEFAULT_CONFIG.anonKey;
+    return fetch(base + '/auth/v1/user', {
+      headers: { apikey: key, Authorization: 'Bearer ' + accessToken }
+    }).then(function (r) {
+      if (!r.ok) throw new Error('Google login failed: HTTP ' + r.status);
+      return r.json();
+    });
+  }
+
   root.CbtCloud = {
+    GOOGLE_REDIRECT: GOOGLE_REDIRECT,
+    googleAuthorizeUrl: googleAuthorizeUrl,
+    googleEnabled: googleEnabled,
+    parseAuthCallback: parseAuthCallback,
+    fetchAuthUser: fetchAuthUser,
     DEFAULT_CONFIG: DEFAULT_CONFIG,
     isConfigured: isConfigured,
     createAdapter: function (cfg) {
       if (!isConfigured(cfg)) return null; // local-only mode
       return new SupabaseAdapter(cfg);
     },
-    ACTIVATION_NOTE: 'Cloud ON hai — account ka data Supabase cloud mein save hota hai. Offline bhi sab chalta hai; internet aate hi sync kar sakte hain.'
+    ACTIVATION_NOTE: 'Cloud is ON — account data saves to Supabase cloud. Everything works offline too; sync when online.'
   };
 })(typeof self !== 'undefined' ? self : this);

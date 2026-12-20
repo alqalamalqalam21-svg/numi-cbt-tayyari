@@ -1,4 +1,4 @@
-// NUMI CBT Tayyari — preload bridge (contextIsolation ON, nodeIntegration OFF).
+// Test Yourself — preload bridge (contextIsolation ON, nodeIntegration OFF).
 const { contextBridge, ipcRenderer } = require('electron');
 
 let initialData = {};
@@ -26,11 +26,12 @@ const useDownloaded = !!(downloaded && downloaded.meta && embeddedMeta &&
 
 contextBridge.exposeInMainWorld('cbtApp', {
   platform: process.platform,
-  version: '1.0.0',
+  version: '1.1.0',
   repo: 'alqalamalqalam21-svg/numi-cbt-tayyari',
   openExternal: function (url) { return ipcRenderer.invoke('cbt:open-external', url); },
   notify: function (title, body) { return ipcRenderer.invoke('cbt:notify', { title: title, body: body }); },
-  onStartDailyQuiz: function (cb) { ipcRenderer.on('cbt:start-daily-quiz', function () { cb(); }); }
+  onStartDailyQuiz: function (cb) { ipcRenderer.on('cbt:start-daily-quiz', function () { cb(); }); },
+  onAuthCallback: function (cb) { ipcRenderer.on('cbt:auth-callback', function (event, url) { cb(url); }); }
 });
 contextBridge.exposeInMainWorld('cbtBank', {
   bank: useDownloaded ? downloaded.bank : embeddedBank,
