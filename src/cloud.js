@@ -1,4 +1,4 @@
-// NUMI CBT Tayyari — cloud sync layer (Phase 1: structure ready, cloud OFF).
+// NUMI CBT Tayyari — cloud sync layer (preset ON, v1.0.1).
 //
 // HONEST STATUS: cloud sync is NOT active until the user creates a free
 // Supabase (or Firebase) project and pastes its URL + anon key in
@@ -22,6 +22,7 @@
 //      app ke Profile > Cloud mein paste karo. Bas — sync ON.
 (function (root) {
   'use strict';
+  var DEFAULT_CONFIG = { provider: 'supabase', url: 'https://tjknmonucdalsixpsuvg.supabase.co', anonKey: 'sb_publishable_Vmixd7SukobsofDD-EwQdg_4CaovvnZ' };
 
   function isConfigured(cfg) {
     return !!(cfg && cfg.provider === 'supabase' && /^https:\/\/.+\.supabase\.co\/?$/.test(cfg.url || '') && (cfg.anonKey || '').length > 20);
@@ -61,11 +62,12 @@
   };
 
   root.CbtCloud = {
+    DEFAULT_CONFIG: DEFAULT_CONFIG,
     isConfigured: isConfigured,
     createAdapter: function (cfg) {
       if (!isConfigured(cfg)) return null; // local-only mode
       return new SupabaseAdapter(cfg);
     },
-    ACTIVATION_NOTE: 'Cloud abhi OFF hai. Free Supabase project bana kar Profile > Cloud mein URL + anon key dalo to sync ON ho jayega. Tab tak sab data isi device par safe hai, aur sync queue tayyar hai.'
+    ACTIVATION_NOTE: 'Cloud ON hai — account ka data Supabase cloud mein save hota hai. Offline bhi sab chalta hai; internet aate hi sync kar sakte hain.'
   };
 })(typeof self !== 'undefined' ? self : this);

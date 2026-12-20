@@ -16,7 +16,7 @@
 
   /* ---------- storage ---------- */
   var LS_KEY = 'numicbt-data-v1';
-  var db = { accounts: {}, profiles: {}, sessionKey: null, cloud: null, syncQueue: [] };
+  var db = { accounts: {}, profiles: {}, sessionKey: null, cloud: (window.CbtCloud?CbtCloud.DEFAULT_CONFIG:null), syncQueue: [] };
   function loadDb() {
     if (window.cbtData && window.cbtData.initial && Object.keys(window.cbtData.initial).length) {
       db = Object.assign(db, window.cbtData.initial);
@@ -1271,7 +1271,7 @@
       var data = parsed.data || parsed;
       if (!data.accounts && !data.profiles) throw new Error('bad file');
       if (!confirm('Backup import kar dein? Maujooda progress replace ho jayega.')) return;
-      db = Object.assign({ accounts: {}, profiles: {}, sessionKey: null, cloud: null, syncQueue: [] }, data);
+      db = Object.assign({ accounts: {}, profiles: {}, sessionKey: null, cloud: (window.CbtCloud?CbtCloud.DEFAULT_CONFIG:null), syncQueue: [] }, data); if(!db.cloud && window.CbtCloud) db.cloud=CbtCloud.DEFAULT_CONFIG;
       saveDb(true);
       toast('Backup import ho gaya ✓');
       screen = 'home';

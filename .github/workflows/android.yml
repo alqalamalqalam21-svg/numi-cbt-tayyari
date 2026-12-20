@@ -1,0 +1,22 @@
+name: Android APK
+on: {workflow_dispatch: {}}
+permissions: {contents: write}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: android-actions/setup-android@v3
+      - run: npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+      - run: node scripts/prepare-www.js && npx cap add android && npx cap sync android
+      - run: cd android && ./gradlew assembleDebug
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk NUMI-CBT-Tayyari-1.0.1.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.1
+          name: NUMI CBT Tayyari v1.0.1
+          files: NUMI-CBT-Tayyari-1.0.1.apk
